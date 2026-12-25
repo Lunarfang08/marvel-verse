@@ -10,9 +10,7 @@ const NexusScene = dynamic(() => import('./NexusScene').then(m => m.NexusScene),
 });
 
 /**
- * Full-bleed 3D WebGL Multiverse Tunnel & Singularity stage.
- * Mounts immediately on capable devices so the 3D scene is alive on frame 1,
- * with a clean SVG geometric fallback for low-power / reduced-motion devices.
+ * Full-bleed photorealistic PBR chrome & glass WebGL studio stage.
  */
 export function NexusCanvas({
   stage,
@@ -40,34 +38,28 @@ export function NexusCanvas({
   }, []);
 
   return (
-    <div ref={hostRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      {/* Dramatic editorial atmospheric glow */}
-      <div
-        className="absolute inset-0 transition-[background] duration-700"
-        style={{
-          background: `radial-gradient(circle at 60% 48%, ${accent}3D 0%, ${accent}14 34%, transparent 66%), radial-gradient(circle at 18% 82%, rgba(236,230,218,0.08) 0%, transparent 48%)`,
-        }}
-      />
-
+    <div ref={hostRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden bg-[#08080A]">
       {tier === 'high' ? (
         <div className="absolute inset-0">
           <NexusScene stage={stage} active={visible && tabVisible} />
         </div>
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center">
-          <svg
-            viewBox="0 0 600 600"
-            className="h-[84vw] w-[84vw] max-h-[620px] max-w-[620px] text-paper/20"
-            fill="none"
-          >
-            <circle cx="300" cy="300" r="270" stroke="currentColor" strokeWidth="1" strokeDasharray="3 9" />
-            <circle cx="300" cy="300" r="205" stroke={accent} strokeOpacity="0.75" strokeWidth="1.5" />
-            <circle cx="300" cy="300" r="140" stroke="currentColor" strokeWidth="1" />
-            <ellipse cx="300" cy="300" rx="265" ry="98" transform="rotate(-24 300 300)" stroke={accent} strokeOpacity="0.55" />
-            <ellipse cx="300" cy="300" rx="265" ry="98" transform="rotate(24 300 300)" stroke="currentColor" strokeOpacity="0.4" />
-          </svg>
-        </div>
+        <div
+          className="absolute inset-0"
+          style={{
+            background: `radial-gradient(circle at 65% 48%, ${accent}26 0%, transparent 55%)`,
+          }}
+        />
       )}
+
+      {/* Ultra-subtle radial studio vignette for clean text legibility */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at 62% 50%, transparent 32%, rgba(8,8,10,0.68) 100%), linear-gradient(90deg, rgba(8,8,10,0.72) 0%, rgba(8,8,10,0.22) 45%, transparent 72%)',
+        }}
+      />
     </div>
   );
 }
