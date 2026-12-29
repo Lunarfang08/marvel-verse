@@ -32,8 +32,7 @@ export function useCapability() {
     const small = window.innerWidth < 768;
     const cores = nav.hardwareConcurrency || 4;
     const mem = nav.deviceMemory || 8;
-    let gl = false;
-    try { const c = document.createElement('canvas'); gl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { gl = false; }
+    const gl = typeof window !== 'undefined' && ('WebGL2RenderingContext' in window || 'WebGLRenderingContext' in window);
     const low = !gl || nav.connection?.saveData || cores <= 2 || mem <= 2 || (coarse && small && cores <= 4);
     setTier(low ? 'low' : 'high');
   }, []);

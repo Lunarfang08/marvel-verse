@@ -8,9 +8,9 @@ import { FavoriteButton } from '../FavoriteButton';
 import { RevealText } from '../motion/Split';
 
 export function DailyTransmission() {
-  const [today, setToday] = useState(() => dailyTransmission());
+  const [today, setToday] = useState(() => characters[0]);
   const [dateLabel, setDateLabel] = useState('');
-  const [secondary, setSecondary] = useState(() => dailyPick(storylines, 2));
+  const [secondary, setSecondary] = useState(() => storylines[0]);
 
   useEffect(() => {
     const now = new Date();

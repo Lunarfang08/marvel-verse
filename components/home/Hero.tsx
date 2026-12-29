@@ -1,330 +1,239 @@
 'use client';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { resolve } from '../../lib/archive';
-import { characters, universes } from '../../lib/data';
 import { Art } from '../Art';
-import { openSearch } from '../CommandPalette';
 import { gsap, ScrollTrigger } from '../motion/gsap';
 import { useIsoLayoutEffect } from '../motion/hooks';
 import { Magnetic } from '../motion/Magnetic';
 import { scrollToTarget } from '../motion/SmoothScroll';
-import { Split } from '../motion/Split';
 import { onIntroReady } from '../Preloader';
-import { NexusCanvas } from '../three/NexusCanvas';
-import type { NexusStageState } from '../three/NexusScene';
+import { ObservatoryCompassSVG, ObservatoryReticleSVG } from './OrreryVectors';
+import { EldritchMandalaSVG, EyeOfAgamottoSVG } from './TimeStoneVectors';
 
-interface EarthPreset {
+interface UniverseComicSpread {
   id: string;
+  portalId: string;
+  index: string;
   code: string;
+  name: string;
+  lore: string;
   accent: string;
-  rim: string;
-  quip: string;
+  glow: string;
+  /** Three character IDs rendered as a trio of real Marvel comic book cover dossier cards */
+  covers: [string, string, string];
 }
 
-const EARTH_PRESETS: EarthPreset[] = [
-  { id: '616', code: '616', accent: '#FF2A1F', rim: '#ECE6DA', quip: 'Earth-616 · Prime Continuity' },
-  { id: '1610', code: '1610', accent: '#00E5D4', rim: '#F4F0E8', quip: 'Earth-1610 · Electric Legacy' },
-  { id: '65', code: '65', accent: '#FF4D8D', rim: '#FFE4EE', quip: 'Earth-65 · Ghost Frequency' },
-  { id: '928', code: '928', accent: '#FF5E3A', rim: '#9CE2DC', quip: 'Earth-928 · Nueva York 2099' },
-  { id: '90214', code: '90214', accent: '#D8D3C8', rim: '#FFFFFF', quip: 'Earth-90214 · Shadow Pulp' },
+const UNIVERSES_INSIDE: UniverseComicSpread[] = [
+  {
+    id: '616',
+    portalId: 'earth-616',
+    index: 'UNIVERSE 01 / 03',
+    code: 'EARTH-616',
+    name: 'PRIME CONTINUITY',
+    lore: 'The foundational Marvel timeline — where radioactive accidents, stolen mantles, and espionage shaped the original web of heroes.',
+    accent: '#FF2A1F',
+    glow: 'rgba(255,42,31,0.3)',
+    covers: ['otto-octavius', 'peter-parker', 'jessica-drew'],
+  },
+  {
+    id: '1610',
+    portalId: 'earth-1610',
+    index: 'UNIVERSE 02 / 03',
+    code: 'EARTH-1610 & 65',
+    name: 'ULTIMATE & GHOST',
+    lore: 'Fractured modern worlds where new legacies rise — electric Brooklyn nights, Mumbai skylines, and Gwen Stacy’s punk-rock Earth-65.',
+    accent: '#00E5D4',
+    glow: 'rgba(0,229,212,0.28)',
+    covers: ['pavitr-prabhakar', 'miles-morales', 'gwen-stacy'],
+  },
+  {
+    id: '928',
+    portalId: 'earth-928',
+    index: 'UNIVERSE 03 / 03',
+    code: 'EARTH-928 & NOIR',
+    name: '2099 & SHADOWS',
+    lore: 'The farthest edges of the multiverse — from Alchemax’s cyberpunk Nueva York 2099 to Depression-era pulp shadows and Larval Earth.',
+    accent: '#FF6A3D',
+    glow: 'rgba(255,106,61,0.3)',
+    covers: ['spider-ham', 'miguel-ohara', 'spider-man-noir'],
+  },
 ];
 
-const ACT_META = [
-  { num: '01', name: 'Prologue', progressTarget: 0 },
-  { num: '02', name: 'Fly-Through', progressTarget: 0.42 },
-  { num: '03', name: 'Collision', progressTarget: 0.67 },
-  { num: '04', name: 'Aperture', progressTarget: 0.94 },
+const PHASE_LABELS = [
+  'EYE SEALED',
+  'OPENING TIME STONE',
+  'ENTERING TEMPORAL RIFT',
+  'EARTH-616 · PRIME',
+  'EARTH-1610 & 65',
+  'EARTH-928 & NOIR',
 ] as const;
-
-const FLYTHROUGH_PLATES = [
-  {
-    id: 'peter-parker',
-    coord: 'EARTH-616',
-    startX: -8,
-    startY: -8,
-    endX: -48,
-    endY: -22,
-    rotZ: -6,
-    pos: 'left-[4vw] top-[16vh] w-[12.5vw] max-w-[185px]',
-  },
-  {
-    id: 'miles-morales',
-    coord: 'EARTH-1610',
-    startX: 8,
-    startY: -8,
-    endX: 48,
-    endY: -24,
-    rotZ: 6,
-    pos: 'right-[4vw] top-[15vh] w-[12.5vw] max-w-[185px]',
-  },
-  {
-    id: 'gwen-stacy',
-    coord: 'EARTH-65',
-    startX: -10,
-    startY: 8,
-    endX: -50,
-    endY: 22,
-    rotZ: 5,
-    pos: 'left-[5vw] bottom-[15vh] w-[12vw] max-w-[175px]',
-  },
-  {
-    id: 'miguel-ohara',
-    coord: 'EARTH-928',
-    startX: 10,
-    startY: 8,
-    endX: 50,
-    endY: 22,
-    rotZ: -5,
-    pos: 'right-[5vw] bottom-[15vh] w-[12.5vw] max-w-[185px]',
-  },
-];
 
 export function Hero() {
   const trackRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
-  const act1Ref = useRef<HTMLDivElement>(null);
-  const act2Ref = useRef<HTMLDivElement>(null);
-  const act3Ref = useRef<HTMLDivElement>(null);
-  const act4Ref = useRef<HTMLDivElement>(null);
-
-  const line1Ref = useRef<HTMLSpanElement>(null);
-  const line2Ref = useRef<HTMLSpanElement>(null);
-  const act1MetaRef = useRef<HTMLDivElement>(null);
-
-  const beamTopRef = useRef<HTMLDivElement>(null);
-  const beamMidRef = useRef<HTMLDivElement>(null);
-  const beamBotRef = useRef<HTMLDivElement>(null);
-  const portalApertureRef = useRef<HTMLDivElement>(null);
-
+  const eyeGroupRef = useRef<HTMLDivElement>(null);
+  const mandalaRef = useRef<HTMLDivElement>(null);
+  const portalFlashRef = useRef<HTMLDivElement>(null);
+  const introHudRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const percentRef = useRef<HTMLSpanElement>(null);
-
-  const [activeEarthIdx, setActiveEarthIdx] = useState(0);
-  const [activeAct, setActiveAct] = useState(0);
-
-  const activeEarth = EARTH_PRESETS[activeEarthIdx];
-
-  const stage = useRef<NexusStageState>({
-    x: 0,
-    y: 0,
-    vx: 0,
-    vy: 0,
-    scroll: 0,
-    scrollVelocity: 0,
-    surge: 0,
-    pulse: 0,
-    accent: EARTH_PRESETS[0].accent,
-    rim: EARTH_PRESETS[0].rim,
-  });
-
-  const selectEarth = useCallback((idx: number) => {
-    setActiveEarthIdx(idx);
-    const preset = EARTH_PRESETS[idx];
-    stage.current.accent = preset.accent;
-    stage.current.rim = preset.rim;
-    stage.current.pulse = 1;
-  }, []);
-
-  useEffect(() => {
-    let prevX = 0;
-    let prevY = 0;
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = -(e.clientY / window.innerHeight) * 2 + 1;
-      stage.current.vx = nx - prevX;
-      stage.current.vy = ny - prevY;
-      stage.current.x = nx;
-      stage.current.y = ny;
-      prevX = nx;
-      prevY = ny;
-    };
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return () => window.removeEventListener('pointermove', onMove);
-  }, []);
-
-  const handleStageClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('a,button')) return;
-    stage.current.pulse = 1;
-  }, []);
-
-  const jumpToAct = useCallback((actIndex: number) => {
-    const track = trackRef.current;
-    if (!track) return;
-    const rect = track.getBoundingClientRect();
-    const top = rect.top + window.scrollY;
-    const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
-    scrollToTarget(top + scrollable * ACT_META[actIndex].progressTarget);
-  }, []);
+  const compassNeedleRef = useRef<SVGGElement>(null);
+  const topPhaseRef = useRef<HTMLSpanElement>(null);
+  const botPhaseRef = useRef<HTMLSpanElement>(null);
+  const lastPhaseRef = useRef(0);
 
   useIsoLayoutEffect(() => {
     const track = trackRef.current;
-    const stg = stageRef.current;
-    if (!track || !stg) return;
+    const stage = stageRef.current;
+    if (!track || !stage) return;
 
     const ctx = gsap.context(() => {
-      const headlineChars = stg.querySelectorAll('.hero-line .split-char');
-      const fadeEls = stg.querySelectorAll('[data-hero-fade]');
-      gsap.set(headlineChars, { yPercent: 115, opacity: 0 });
-      gsap.set(fadeEls, { y: 18, opacity: 0 });
+      const eyeTop = stage.querySelector<SVGGElement>('[data-eye-top]');
+      const eyeBottom = stage.querySelector<SVGGElement>('[data-eye-bottom]');
+      const eyeSeam = stage.querySelector<SVGGElement>('[data-eye-seam]');
+      const timeStone = stage.querySelector<SVGGElement>('[data-time-stone]');
+      const stoneRays = stage.querySelector<SVGGElement>('[data-stone-rays]');
+      const emeraldBounce = stage.querySelector<SVGEllipseElement>('[data-emerald-bounce]');
+      const universeSlides = stage.querySelectorAll<HTMLElement>('[data-universe-slide]');
+      const entranceEls = stage.querySelectorAll('[data-ts-entrance]');
 
+      // Initial sealed state of the MCU Eye of Agamotto
+      gsap.set(entranceEls, { y: 18, opacity: 0 });
+      gsap.set(eyeGroupRef.current, { scale: 0.9, opacity: 0 });
+      gsap.set(mandalaRef.current, { scale: 0.42, opacity: 0, rotation: -35 });
+      gsap.set(portalFlashRef.current, { scale: 0.2, opacity: 0 });
+      gsap.set(timeStone, { scale: 0.85, transformOrigin: '0px 0px' });
+      gsap.set(stoneRays, { opacity: 0.14, scale: 0.72, transformOrigin: '0px 0px' });
+      gsap.set(emeraldBounce, { opacity: 0.22 });
+      gsap.set(universeSlides, {
+        autoAlpha: 0,
+        scale: 0.62,
+        y: 30,
+        pointerEvents: 'none',
+      });
+
+      // Entrance reveal synced with Preloader
       const playEntrance = () => {
         gsap
           .timeline()
-          .to(headlineChars, {
-            yPercent: 0,
-            opacity: 1,
-            duration: 1.15,
-            ease: 'expo.out',
-            stagger: 0.015,
-          })
+          .to(eyeGroupRef.current, { scale: 1, opacity: 1, duration: 1.05, ease: 'expo.out' })
           .to(
-            fadeEls,
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.85,
-              ease: 'expo.out',
-              stagger: 0.06,
-            },
-            '-=0.85',
+            entranceEls,
+            { y: 0, opacity: 1, duration: 0.8, ease: 'expo.out', stagger: 0.06 },
+            '-=0.75',
           );
-        ScrollTrigger.refresh();
+        window.requestAnimationFrame(() => ScrollTrigger.refresh());
       };
       const off = onIntroReady(playEntrance);
 
-      const flyPlates = stg.querySelectorAll<HTMLElement>('[data-fly-plate]');
-      const storyLines = stg.querySelectorAll<HTMLElement>('[data-story-line]');
-
-      gsap.set([act2Ref.current, act3Ref.current, act4Ref.current], {
-        autoAlpha: 0,
-        pointerEvents: 'none',
-      });
-      gsap.set(storyLines, { clipPath: 'inset(100% 0% 0% 0%)', y: 34, opacity: 0 });
-      gsap.set(portalApertureRef.current, { clipPath: 'circle(0% at 50% 50%)', scale: 0.92 });
-
-      flyPlates.forEach((plate, idx) => {
-        const spec = FLYTHROUGH_PLATES[idx];
-        gsap.set(plate, {
-          xPercent: spec.startX,
-          yPercent: spec.startY,
-          scale: 0.45,
-          opacity: 0,
-          rotateZ: spec.rotZ * 0.4,
-        });
-      });
-
+      // Master ScrollTrigger timeline:
+      // 0.00 -> 0.26 : Eldritch Mandala appears & concentric bronze eyelids retract to reveal Time Stone
+      // 0.26 -> 0.44 : Dive straight inside the blazing emerald Time Stone
+      // 0.44 -> 0.95 : Fly through 3 Universes of real Marvel Comic Book Cover spreads
+      // 0.95 -> 1.00 : Clean exit into Chapter 01 below
       const tl = gsap.timeline({
         defaults: { ease: 'none' },
         scrollTrigger: {
           trigger: track,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: 0.55,
+          scrub: 0.6,
           invalidateOnRefresh: true,
           onUpdate: self => {
             const p = self.progress;
-            const rawVel = self.getVelocity();
-            stage.current.scroll = p;
-            stage.current.scrollVelocity = rawVel / 1200;
-
             if (progressBarRef.current) {
-              progressBarRef.current.style.transform = `scaleX(${Math.max(0.02, p)})`;
+              progressBarRef.current.style.transform = `scaleX(${Math.max(0.015, p)})`;
             }
             if (percentRef.current) {
               percentRef.current.textContent = `${String(Math.round(p * 100)).padStart(3, '0')}%`;
             }
-
-            const nextAct = p < 0.24 ? 0 : p < 0.56 ? 1 : p < 0.8 ? 2 : 3;
-            setActiveAct(prev => (prev === nextAct ? prev : nextAct));
+            if (compassNeedleRef.current) {
+              compassNeedleRef.current.setAttribute('transform', `rotate(${(p * 360).toFixed(1)})`);
+            }
+            const nextPhase =
+              p < 0.05 ? 0 : p < 0.27 ? 1 : p < 0.43 ? 2 : p < 0.61 ? 3 : p < 0.78 ? 4 : 5;
+            if (nextPhase !== lastPhaseRef.current) {
+              lastPhaseRef.current = nextPhase;
+              const label = PHASE_LABELS[nextPhase];
+              if (topPhaseRef.current) topPhaseRef.current.textContent = label;
+              if (botPhaseRef.current) botPhaseRef.current.textContent = label;
+            }
           },
         },
       });
 
-      // BEAT 01 -> 02: Smooth editorial departure
-      tl.set(act1Ref.current, { pointerEvents: 'auto' }, 0.0)
-        .to(line1Ref.current, { xPercent: -24, opacity: 0, duration: 0.22 }, 0.03)
-        .to(line2Ref.current, { xPercent: 22, opacity: 0, duration: 0.22 }, 0.04)
-        .to(act1MetaRef.current, { y: -32, opacity: 0, duration: 0.18 }, 0.03)
-        .set(act1Ref.current, { pointerEvents: 'none', autoAlpha: 0 }, 0.24)
-
-        // BEAT 02: Fly-through manifesto + 4 clean archival plates
-        .to(act2Ref.current, { autoAlpha: 1, duration: 0.06 }, 0.21)
+      // PHASE 1 (0.00 -> 0.26): Open the Eye of Agamotto & awaken the emerald Eldritch Mandala
+      tl.to(introHudRef.current, { opacity: 0, y: -24, duration: 0.12 }, 0.02)
+        .set(introHudRef.current, { pointerEvents: 'none' }, 0.14)
         .to(
-          storyLines,
-          {
-            clipPath: 'inset(0% 0% 0% 0%)',
-            y: 0,
-            opacity: 1,
-            duration: 0.12,
-            stagger: 0.035,
-            ease: 'power2.out',
-          },
-          0.24,
+          mandalaRef.current,
+          { scale: 1.08, opacity: 1, rotation: 65, duration: 0.25, ease: 'power2.out' },
+          0.02,
+        )
+        .to(eyeSeam, { opacity: 0, duration: 0.05 }, 0.04)
+        // Retract stacked bronze eyelids smoothly into the recessed chamber (matching MCU frame)
+        .to(eyeTop, { y: -116, duration: 0.22, ease: 'power2.inOut' }, 0.04)
+        .to(eyeBottom, { y: 116, duration: 0.22, ease: 'power2.inOut' }, 0.04)
+        .to(timeStone, { scale: 1.12, duration: 0.22, ease: 'power2.out' }, 0.06)
+        .to(stoneRays, { opacity: 1, scale: 1.1, duration: 0.22, ease: 'power2.out' }, 0.06)
+        .to(emeraldBounce, { opacity: 0.85, duration: 0.22, ease: 'power2.out' }, 0.06)
+
+        // PHASE 2 (0.26 -> 0.44): Dive INSIDE the glowing emerald Time Stone (GPU-friendly scale cap)
+        .to(
+          eyeGroupRef.current,
+          { scale: 3.4, opacity: 0, duration: 0.18, ease: 'power2.in' },
+          0.26,
+        )
+        .to(
+          mandalaRef.current,
+          { scale: 1.55, rotation: 145, opacity: 0.34, duration: 0.18, ease: 'power2.inOut' },
+          0.26,
+        )
+        .to(
+          portalFlashRef.current,
+          { scale: 2.6, opacity: 0.88, duration: 0.1, ease: 'power2.out' },
+          0.31,
+        )
+        .to(
+          portalFlashRef.current,
+          { scale: 4.0, opacity: 0, duration: 0.12, ease: 'power2.in' },
+          0.41,
         );
 
-      flyPlates.forEach((plate, idx) => {
-        const spec = FLYTHROUGH_PLATES[idx];
-        const startAt = 0.22 + idx * 0.025;
+      // PHASE 3 (0.42 -> 0.95): Journey through 3 Universes of Real Marvel Comic Cover Pages
+      universeSlides.forEach((slide, idx) => {
+        const start = 0.42 + idx * 0.17;
         tl.to(
-          plate,
+          slide,
           {
-            opacity: 0.9,
-            scale: 0.96,
-            xPercent: spec.endX * 0.35,
-            yPercent: spec.endY * 0.35,
-            rotateZ: spec.rotZ * 0.7,
-            duration: 0.14,
-            ease: 'power1.out',
+            autoAlpha: 1,
+            scale: 1,
+            y: 0,
+            duration: 0.08,
+            ease: 'power2.out',
+            pointerEvents: 'auto',
           },
-          startAt,
+          start,
         ).to(
-          plate,
+          slide,
           {
-            opacity: 0,
-            scale: 1.45,
-            xPercent: spec.endX,
-            yPercent: spec.endY,
-            rotateZ: spec.rotZ * 1.25,
-            duration: 0.14,
-            ease: 'power1.in',
+            autoAlpha: 0,
+            scale: 1.32,
+            y: -20,
+            duration: 0.09,
+            ease: 'power2.in',
+            pointerEvents: 'none',
           },
-          startAt + 0.14,
+          start + 0.11,
         );
       });
 
-      tl.to(storyLines, { y: -36, opacity: 0, duration: 0.09, stagger: 0.015 }, 0.48)
-        .to(act2Ref.current, { autoAlpha: 0, duration: 0.06 }, 0.54)
+      // PHASE 4 (0.91 -> 1.00): Dissolve Eldritch mandala smoothly into Chapter 01
+      tl.to(mandalaRef.current, { scale: 2.1, opacity: 0, duration: 0.08 }, 0.91);
 
-        // BEAT 03: Opposing kinetic typography beams
-        .to(act3Ref.current, { autoAlpha: 1, duration: 0.05 }, 0.54)
-        .fromTo(beamTopRef.current, { xPercent: -28, opacity: 0.15 }, { xPercent: 14, opacity: 0.4, duration: 0.26 }, 0.54)
-        .fromTo(beamMidRef.current, { scale: 0.88, opacity: 0, y: 20 }, { scale: 1, opacity: 1, y: 0, duration: 0.14, ease: 'power2.out' }, 0.56)
-        .fromTo(beamBotRef.current, { xPercent: 24, opacity: 0.15 }, { xPercent: -20, opacity: 0.4, duration: 0.26 }, 0.54)
-        .to(beamMidRef.current, { scale: 1.12, opacity: 0, duration: 0.08 }, 0.74)
-        .to(act3Ref.current, { autoAlpha: 0, duration: 0.05 }, 0.79)
-
-        // BEAT 04: Circular Aperture Reveal
-        .set(act4Ref.current, { pointerEvents: 'auto' }, 0.8)
-        .to(act4Ref.current, { autoAlpha: 1, duration: 0.04 }, 0.78)
-        .to(
-          portalApertureRef.current,
-          {
-            clipPath: 'circle(78% at 50% 50%)',
-            scale: 1,
-            duration: 0.18,
-            ease: 'power2.out',
-          },
-          0.79,
-        );
-
-      const refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 260);
-      return () => {
-        window.clearTimeout(refreshTimer);
-        off();
-      };
+      return () => off();
     }, track);
 
     return () => ctx.revert();
@@ -333,299 +242,314 @@ export function Hero() {
   return (
     <section
       ref={trackRef}
-      aria-label="MarvelVerse Interactive Prologue"
-      className="ground-ink relative h-[440vh] border-b border-paper/10 bg-[#08080A]"
+      aria-label="MarvelVerse — The Time Stone Multiverse Gateway"
+      className="ground-ink relative h-[520vh] border-b border-paper/10 bg-[#06070D]"
     >
-      {/* Full-bleed sticky viewport */}
+      {/* Full-bleed sticky observatory viewport */}
       <div
         ref={stageRef}
-        onClick={handleStageClick}
-        className="sticky top-0 flex h-[100svh] w-full flex-col justify-center overflow-hidden bg-[#08080A]"
+        className="sticky top-0 flex h-[100svh] w-full flex-col justify-between overflow-hidden bg-[#06070D]"
       >
-        {/* Photorealistic PBR Liquid-Chrome & Optical Glass 3D Stage */}
-        <NexusCanvas stage={stage} accent={activeEarth.accent} />
+        {/* Cosmic astronomical observatory reticle backdrop */}
+        <ObservatoryReticleSVG />
+
+        {/* Subtle emerald ambient temporal wash */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 50%, rgba(12,240,118,0.08) 0%, rgba(6,7,13,0) 58%)',
+          }}
+        />
 
         {/* ================================================================
-            BEAT 01: ULTRA-CLEAN EDITORIAL OPENING
+            TOP-LEFT OBSERVATORY TELEMETRY (beneath fixed Nav)
            ================================================================ */}
         <div
-          ref={act1Ref}
-          className="shell pointer-events-auto relative z-20 flex flex-col justify-center pb-12 pt-[var(--nav-h)]"
+          data-ts-entrance
+          className="shell pointer-events-none relative z-40 flex items-start justify-between pt-[calc(var(--nav-h)+6px)]"
         >
-          <div className="max-w-2xl">
-            <p data-hero-fade className="t-mono mb-4 flex items-center gap-3 text-paper/55">
-              <span
-                className="h-1.5 w-1.5 rounded-full transition-colors duration-500"
-                style={{ backgroundColor: activeEarth.accent }}
-              />
-              <span>{activeEarth.quip}</span>
+          <div className="space-y-1.5">
+            <p className="t-mono text-[10px] tracking-[0.22em] text-paper/45">
+              SANCTUM OBSERVATORY // NEXUS 00
             </p>
-
-            <h1 className="select-none">
-              <span
-                ref={line1Ref}
-                className="hero-line t-mega block text-[clamp(3.2rem,8.4vw,7.8rem)] leading-[0.84] text-paper will-change-transform"
-              >
-                <Split text="ONE TIMELINE?" mode="chars" />
-              </span>
-              <span
-                ref={line2Ref}
-                className="hero-line t-serif-i mt-1 block text-[clamp(2.5rem,6.2vw,5.8rem)] leading-[0.98] transition-colors duration-500 will-change-transform"
-                style={{ color: activeEarth.accent }}
-              >
-                <Split text="How terribly boring." mode="chars" />
-              </span>
-            </h1>
-
-            <div ref={act1MetaRef} data-hero-fade className="mt-6 space-y-6">
-              <p className="t-body max-w-md text-sm text-paper/65 md:text-base">
-                Sixty-four years of Marvel continuity — heroes, villains, suits, and fractured Earths — sculpted into one living archive.
-              </p>
-
-              {/* Clean single-row CTA + sleek minimal Earth light switcher */}
-              <div className="flex flex-wrap items-center gap-4">
-                <Magnetic strength={0.2}>
-                  <Link
-                    href="/characters"
-                    className="group inline-flex items-center gap-3 rounded-full bg-paper px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-ink transition-all duration-300 hover:bg-signal hover:text-white"
-                  >
-                    <span>Enter Archive</span>
-                    <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
-                  </Link>
-                </Magnetic>
-
-                <div
-                  role="group"
-                  aria-label="Shift Earth studio light"
-                  className="inline-flex items-center gap-1 rounded-full border border-paper/15 bg-ink/50 p-1 backdrop-blur-md"
-                >
-                  {EARTH_PRESETS.map((earth, idx) => {
-                    const isOn = idx === activeEarthIdx;
-                    return (
-                      <button
-                        key={earth.id}
-                        type="button"
-                        onClick={() => selectEarth(idx)}
-                        aria-pressed={isOn}
-                        className="t-mono rounded-full px-2.5 py-1.5 text-[10px] transition-all duration-300"
-                        style={{
-                          backgroundColor: isOn ? earth.accent : 'transparent',
-                          color: isOn ? '#08080A' : 'rgba(236,230,218,0.6)',
-                        }}
-                      >
-                        {earth.code}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+            <p className="t-mono flex items-center gap-2 text-[10px] tracking-[0.18em] text-[#3BFF9B]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#3BFF9B] shadow-[0_0_10px_#3BFF9B]" />
+              <span ref={topPhaseRef}>{PHASE_LABELS[0]}</span>
+            </p>
           </div>
         </div>
 
         {/* ================================================================
-            BEAT 02: FLY-THROUGH MANIFESTO + 4 CLEAN ARCHIVAL PLATES
+            CENTERPIECE: MCU EYE OF AGAMOTTO & TIME STONE
            ================================================================ */}
-        <div
-          ref={act2Ref}
-          className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden px-[var(--shell)]"
-        >
-          {FLYTHROUGH_PLATES.map(plate => {
-            const c = resolve(plate.id);
-            if (!c) return null;
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          {/* Spinning Green Kamar-Taj Eldritch Mandala */}
+          <div
+            ref={mandalaRef}
+            className="absolute aspect-square w-[min(92vw,690px)] will-change-transform sm:w-[min(78vw,750px)]"
+          >
+            <EldritchMandalaSVG className="h-full w-full" />
+          </div>
+
+          {/* Photorealistic MCU Weathered Bronze Eye of Agamotto + Time Stone */}
+          <div
+            ref={eyeGroupRef}
+            className="relative w-[min(86vw,470px)] aspect-[620/490] will-change-transform sm:w-[min(66vw,540px)] md:w-[min(54vw,590px)]"
+          >
+            <EyeOfAgamottoSVG className="h-full w-full" />
+          </div>
+
+          {/* Luminous Emerald Temporal Portal Burst when diving inside the Time Stone */}
+          <div
+            ref={portalFlashRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute h-[42vmin] w-[42vmin] rounded-full will-change-transform"
+            style={{
+              background:
+                'radial-gradient(circle, #FFFFFF 0%, #7BFFB8 26%, #0CE675 56%, rgba(0,120,60,0) 78%)',
+            }}
+          />
+        </div>
+
+        {/* ================================================================
+            INSIDE THE TIME STONE: 3 UNIVERSES OF REAL MARVEL COMIC COVERS
+           ================================================================ */}
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center px-[var(--shell)]">
+          {UNIVERSES_INSIDE.map(u => {
+            const coverChars = u.covers
+              .map(id => resolve(id))
+              .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
             return (
               <div
-                key={plate.id}
-                data-fly-plate
-                aria-hidden
-                className={`pointer-events-none absolute hidden overflow-hidden rounded-sm border border-paper/15 bg-ink/80 p-1 shadow-2xl backdrop-blur-md will-change-transform md:block ${plate.pos}`}
+                key={u.id}
+                data-universe-slide
+                className="absolute flex w-full max-w-[1160px] flex-col items-center will-change-transform"
               >
-                <div className="relative aspect-[3/4] overflow-hidden">
-                  <Art
-                    src={c.imageUrl}
-                    alt=""
-                    w={420}
-                    accent={c.accent}
-                    className="h-full w-full"
-                    imgClassName="grayscale-[35%] contrast-115"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
-                  <span className="t-mono absolute left-2 top-2 text-[8.5px] text-paper/80">
-                    {plate.coord}
-                  </span>
-                  <span className="t-display absolute bottom-2 left-2 text-base leading-none text-paper">
-                    {c.name}
-                  </span>
+                {/* Universe Header Readout + Lore */}
+                <div className="mb-4 flex flex-col items-center text-center">
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <span className="t-mono rounded-full border border-[#3BFF9B]/40 bg-[#06070D]/90 px-3 py-1 text-[10px] text-[#7BFFB8]">
+                      {u.index}
+                    </span>
+                    <span
+                      className="t-mono rounded-full border px-3 py-1 text-[10px]"
+                      style={{
+                        borderColor: `${u.accent}88`,
+                        backgroundColor: 'rgba(6,7,13,0.9)',
+                        color: u.accent,
+                      }}
+                    >
+                      {u.code}
+                    </span>
+                  </div>
+                  <h2 className="t-serif mt-2.5 text-[clamp(1.7rem,3.4vw,2.85rem)] uppercase leading-none text-[#F4F0E8]">
+                    {u.name}
+                  </h2>
+                  <p className="t-body mt-1.5 max-w-2xl text-xs text-paper/70 sm:text-sm">
+                    {u.lore}
+                  </p>
+                </div>
+
+                {/* 3-Card Real Marvel Comic Book Cover Dossier Spread */}
+                <div className="grid w-full max-w-[1080px] grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
+                  {coverChars.map((c, idx) => {
+                    const isCenter = idx === 1;
+                    const powerList = c.powers.slice(0, 2).map(p => p.name).join(' · ');
+
+                    return (
+                      <Link
+                        key={c.id}
+                        href={`/characters/${c.slug}`}
+                        className={`group flex flex-col overflow-hidden rounded-[10px] border bg-[#0B0C12] transition-transform duration-500 ease-expo hover:-translate-y-1.5 ${
+                          isCenter ? 'sm:-translate-y-2' : 'hidden sm:flex'
+                        }`}
+                        style={{
+                          borderColor: isCenter ? 'rgba(236,230,218,0.38)' : 'rgba(236,230,218,0.18)',
+                          boxShadow: isCenter
+                            ? `0 28px 70px rgba(0,0,0,0.88), 0 0 44px ${u.glow}`
+                            : '0 22px 54px rgba(0,0,0,0.78)',
+                        }}
+                      >
+                        {/* Top Comic Cover Artwork */}
+                        <div className="relative aspect-[16/11] w-full overflow-hidden bg-[#111218] sm:aspect-[4/3]">
+                          <Art
+                            src={c.imageUrl}
+                            alt={`${c.name} — ${c.firstAppearance}`}
+                            w={720}
+                            accent={c.accent}
+                            label={c.avatar}
+                            className="h-full w-full"
+                            imgClassName="object-top transition-transform duration-700 ease-expo group-hover:scale-105"
+                          />
+                          {/* Glossy comic-book sleeve sheen */}
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0"
+                            style={{
+                              background:
+                                'linear-gradient(125deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.02) 26%, transparent 55%, rgba(6,7,13,0.65) 100%)',
+                            }}
+                          />
+                          <div className="pointer-events-none absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
+                            <span className="t-mono rounded bg-[#06070D]/85 px-2 py-0.5 text-[9px] text-paper/85">
+                              EARTH-{c.universe}
+                            </span>
+                            <span
+                              className="t-mono rounded px-2 py-0.5 text-[9px] uppercase"
+                              style={{
+                                backgroundColor: 'rgba(6,7,13,0.85)',
+                                color: c.accent,
+                              }}
+                            >
+                              {c.alignment}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Rich Character Lore & Biography Panel */}
+                        <div className="flex flex-1 flex-col justify-between p-4 text-left">
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className="t-mono text-[9.5px] tracking-[0.14em]"
+                                style={{ color: c.accent }}
+                              >
+                                {c.identity}
+                              </span>
+                              <span className="t-mono truncate text-[9px] text-paper/45">
+                                {c.firstAppearance}
+                              </span>
+                            </div>
+
+                            <h3 className="t-display mt-1 text-2xl leading-none text-paper transition-colors group-hover:text-[#3BFF9B]">
+                              {c.name}
+                            </h3>
+
+                            <p className="t-body mt-2 line-clamp-3 text-xs leading-relaxed text-paper/75">
+                              {c.biography}
+                            </p>
+
+                            {c.quote && (
+                              <p className="t-serif-i mt-2.5 line-clamp-2 border-l-2 border-paper/20 pl-2.5 text-sm leading-snug text-paper/85">
+                                &ldquo;{c.quote}&rdquo;
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="mt-3 border-t border-paper/10 pt-2.5">
+                            <p className="t-mono truncate text-[9px] text-paper/50">
+                              POWERS: {powerList}
+                            </p>
+                            <div className="mt-1.5 flex items-center justify-between gap-2">
+                              <span className="t-mono truncate text-[9px] text-paper/40">
+                                {c.creator}
+                              </span>
+                              <span className="t-mono shrink-0 text-[9.5px] text-[#7BFFB8] transition-transform duration-300 group-hover:translate-x-0.5">
+                                Read File →
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+
+                {/* Bottom Direct Portal CTA */}
+                <div className="mt-4 flex items-center justify-center">
+                  <Link
+                    href={`/portal#${u.portalId}`}
+                    className="t-mono inline-flex items-center gap-2 rounded-full bg-[#F4F0E8] px-5 py-2 text-[10px] font-semibold text-[#06070D] transition-colors hover:bg-[#2BFF93]"
+                  >
+                    <span>Explore All of {u.code}</span>
+                    <span>→</span>
+                  </Link>
                 </div>
               </div>
             );
           })}
-
-          <div className="relative z-10 max-w-3xl text-center">
-            <p data-story-line className="t-mono mb-4 text-paper/55">
-              02 · Dimensional Fly-Through
-            </p>
-            <p
-              data-story-line
-              className="t-serif-i text-[clamp(1.6rem,3.4vw,3.1rem)] leading-[1.12] text-paper/85"
-            >
-              Every hero is a rumor from another Earth.
-            </p>
-            <h2
-              data-story-line
-              className="t-mega mt-3 text-[clamp(2.6rem,7.2vw,6.8rem)] leading-[0.84] text-paper"
-            >
-              EVERY SUIT IS A <span style={{ color: activeEarth.accent }}>SCAR</span> WITH BETTER BRANDING.
-            </h2>
-          </div>
         </div>
 
         {/* ================================================================
-            BEAT 03: CLEAN OPPOSING KINETIC BEAMS
+            BOTTOM FOUR-CORNER INTRO HUD (Fades out as Eye opens)
            ================================================================ */}
         <div
-          ref={act3Ref}
-          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center overflow-hidden"
+          ref={introHudRef}
+          className="shell pointer-events-none relative z-30 flex items-end justify-between gap-6 pb-16 md:pb-20"
         >
-          <div
-            ref={beamTopRef}
-            className="t-mega whitespace-nowrap text-[clamp(3rem,8.5vw,8rem)] leading-none t-outline-paper opacity-25 will-change-transform"
-          >
-            HEROES · VILLAINS · VARIANTS · SUITS · EARTHS
-          </div>
+          <div data-ts-entrance className="pointer-events-auto max-w-md">
+            <h1 className="t-serif select-none text-[clamp(2.8rem,5.4vw,4.9rem)] uppercase leading-[0.9] tracking-[-0.02em] text-[#F4F0E8]">
+              OPEN THE
+              <br />
+              <span className="text-[#3BFF9B]">TIME STONE</span>
+            </h1>
 
-          <div ref={beamMidRef} className="shell my-7 text-center will-change-transform">
-            <span className="t-mono text-paper/55">03 · Canonical Collision</span>
-            <h2 className="t-mega mt-3 text-[clamp(2.6rem,7.6vw,7.2rem)] leading-[0.84] text-paper">
-              64 YEARS OF INK, EGO <span style={{ color: activeEarth.accent }}>&amp;</span> COLLATERAL DAMAGE.
-            </h2>
-          </div>
-
-          <div
-            ref={beamBotRef}
-            className="t-mega whitespace-nowrap text-[clamp(3rem,8.5vw,8rem)] leading-none t-outline-paper opacity-25 will-change-transform"
-          >
-            1962 · 616 · 1610 · 65 · 928 · 90214 · NEXUS
-          </div>
-        </div>
-
-        {/* ================================================================
-            BEAT 04: CLEAN CIRCULAR APERTURE LAUNCHPAD
-           ================================================================ */}
-        <div
-          ref={act4Ref}
-          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
-        >
-          <div
-            ref={portalApertureRef}
-            className="relative flex h-full w-full flex-col items-center justify-center px-[var(--shell)] text-center will-change-transform"
-            style={{
-              background:
-                'radial-gradient(circle at 50% 50%, rgba(16,16,20,0.42) 0%, rgba(8,8,10,0.92) 72%)',
-            }}
-          >
-            <div
-              aria-hidden
-              className="pointer-events-none absolute h-[min(72vw,580px)] w-[min(72vw,580px)] rounded-full border border-paper/12"
-            />
-
-            <span className="t-mono relative z-10 mb-3 text-paper/55">04 · Aperture Ready</span>
-
-            <h2 className="t-mega relative z-10 text-[clamp(3.6rem,11vw,10rem)] leading-[0.8] text-paper">
-              STEP <span style={{ color: activeEarth.accent }}>INSIDE.</span>
-            </h2>
-
-            <p className="t-serif-i relative z-10 mt-4 text-xl text-paper/75 md:text-3xl">
-              {characters.length} dossiers · {universes.length} mapped Earths · zero filler
+            <p className="t-mono mt-3 text-[10.5px] tracking-[0.16em] text-paper/55">
+              EYE OF AGAMOTTO // SCROLL TO UNLOCK 3 UNIVERSES
             </p>
 
-            <div className="relative z-10 mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
               <Magnetic strength={0.2}>
                 <Link
-                  href="/characters"
-                  className="inline-flex items-center gap-3 rounded-full bg-paper px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-ink transition-colors duration-300 hover:bg-signal hover:text-white"
+                  href="/portal"
+                  className="group inline-flex items-center gap-3 rounded-full bg-[#F4F0E8] px-6 py-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#08090E] transition-all duration-300 hover:bg-[#2BFF93]"
                 >
-                  <span>Enter the Archive</span>
-                  <span>→</span>
+                  <span>Enter Portal</span>
+                  <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
                 </Link>
               </Magnetic>
 
-              <button
-                type="button"
-                onClick={() => openSearch()}
-                className="t-mono inline-flex items-center gap-3 rounded-full border border-paper/25 bg-ink/60 px-6 py-3.5 text-paper/80 backdrop-blur-md transition-colors hover:border-paper hover:text-paper"
+              <Link
+                href="/characters"
+                className="t-mono inline-flex items-center gap-2 rounded-full border border-paper/20 bg-[#0B0D16]/60 px-4 py-3 text-[10px] text-paper/70 backdrop-blur-md transition-colors hover:border-paper/50 hover:text-paper"
               >
-                <span>Search {characters.length} files</span>
-                <kbd className="text-[9px] text-paper/50">⌘K</kbd>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => scrollToTarget('#multiverse-intro')}
-                className="t-mono inline-flex items-center gap-2 rounded-full border border-paper/15 px-5 py-3.5 text-paper/65 transition-colors hover:border-paper/40 hover:text-paper"
-              >
-                <span>Chapter 01 ↓</span>
-              </button>
+                <span>Archive</span>
+              </Link>
             </div>
+          </div>
+
+          <div
+            data-ts-entrance
+            className="pointer-events-none hidden flex-col items-end gap-2 sm:flex"
+          >
+            <ObservatoryCompassSVG needleRef={compassNeedleRef} />
+            <p className="t-mono text-[10px] tracking-[0.18em] text-paper/50">
+              SCROLL TO OPEN · 3 UNIVERSES INSIDE
+            </p>
           </div>
         </div>
 
         {/* ================================================================
-            SINGLE ULTRA-CLEAN FLOATING BOTTOM BAR (NEVER CLIPS)
+            RAZOR-THIN TEMPORAL SCROLL PROGRESS BAR
            ================================================================ */}
-        <div
-          data-hero-fade
-          className="pointer-events-auto absolute inset-x-0 bottom-0 z-40"
-        >
-          {/* Razor-thin top progress hairline */}
+        <div data-ts-entrance className="pointer-events-auto absolute inset-x-0 bottom-0 z-40">
           <div className="h-px w-full bg-paper/10">
             <div
               ref={progressBarRef}
-              className="h-full w-full origin-left transition-colors duration-500"
-              style={{ backgroundColor: activeEarth.accent, transform: 'scaleX(0.02)' }}
+              className="h-full w-full origin-left bg-[#2BFF93] shadow-[0_0_12px_#2BFF93]"
+              style={{ transform: 'scaleX(0.015)' }}
             />
           </div>
 
-          <div className="shell flex items-center justify-between gap-4 py-3.5">
-            {/* Clickable act indicator pills */}
-            <div className="flex items-center gap-3">
-              <span className="t-mono text-paper/80">
-                {ACT_META[activeAct].num} <span className="text-paper/30">/ 04</span>{' '}
-                <span className="hidden text-paper/50 sm:inline">· {ACT_META[activeAct].name}</span>
-              </span>
-              <div className="hidden items-center gap-1.5 md:flex">
-                {ACT_META.map((act, idx) => (
-                  <button
-                    key={act.num}
-                    type="button"
-                    onClick={() => jumpToAct(idx)}
-                    aria-label={`Jump to ${act.name}`}
-                    className="h-1.5 rounded-full transition-all duration-300"
-                    style={{
-                      width: idx === activeAct ? '20px' : '6px',
-                      backgroundColor:
-                        idx === activeAct ? activeEarth.accent : 'rgba(236,230,218,0.22)',
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
+          <div className="shell flex items-center justify-between gap-4 py-3">
+            <span ref={botPhaseRef} className="t-mono text-[10px] text-paper/65">{PHASE_LABELS[0]}</span>
 
-            {/* Center scroll prompt */}
-            <span className="t-mono hidden items-center gap-2 text-paper/45 sm:inline-flex">
-              <span className="hero-scroll-cue inline-block">↓</span>
-              <span>{activeAct < 3 ? 'Scroll to explore' : 'Continue to Chapter 01'}</span>
+            <span className="t-mono hidden items-center gap-2 text-[10px] text-paper/45 sm:inline-flex">
+              <span className="hero-scroll-cue inline-block text-[#3BFF9B]">↓</span>
+              <span>Scroll to open the Eye &amp; enter the Multiverse</span>
             </span>
 
-            {/* Right progress % + subtle skip */}
             <div className="flex items-center gap-4">
-              <span ref={percentRef} className="t-mono w-9 text-right text-paper/65">
+              <span ref={percentRef} className="t-mono w-9 text-right text-[10px] text-[#7BFFB8]">
                 000%
               </span>
               <button
                 type="button"
                 onClick={() => scrollToTarget('#multiverse-intro')}
-                className="t-mono text-paper/45 transition-colors hover:text-paper"
+                className="t-mono text-[10px] text-paper/45 transition-colors hover:text-paper"
               >
                 Skip ↓
               </button>

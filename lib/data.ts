@@ -1,6 +1,7 @@
 import { Character, Relationship, Storyline, Universe } from './types';
 import { canonicalSuitCatalog } from './suits';
 import { studioSuitRenders } from './suitRenders';
+import { enrichCharacters } from './lore';
 const marvel = (label: string): { label: string; url: string } => ({ label, url: 'https://www.marvel.com/comics' });
 const source = marvel('Marvel Comics / verified editorial reference');
 const power = (id: string, name: string, summary: string, detail: string, rating: number) => ({ id, name, summary, detail, rating, source });
@@ -200,6 +201,17 @@ const archiveEntries: Array<[string,string,string,string,string,string,string,st
  ,['kitty-pryde','Shadowcat','X-Men','hero','Kitty Pryde phases through matter and matures into a teacher and leader.','Chris Claremont & John Byrne','Uncanny X-Men #129 (1980)','Phasing, martial arts and piloting','Phasing requires control and can be disrupted']
  ,['namora','Namora','Inhumans','hero','Atlantean hero and cousin of Namor whose appearances span eras.','Ken Bald','Marvel Mystery Comics #82 (1947)','Aquatic adaptation and strength','Land environments and political conflicts']
  ,['america-chavez','America Chavez','Young Avengers','hero','America Chavez’s strength and star portals anchor a self-defined multiversal identity.','Joe Casey & Nick Dragotta','Vengeance #1 (2011)','Super strength and star-shaped portals','Portal access and physical limits vary']
+ ,['jennifer-walters','She-Hulk','Avengers','hero','Attorney Jennifer Walters gains gamma strength while keeping her sharp wit, courtroom command, and fourth-wall humor.','Stan Lee & John Buscema','The Savage She-Hulk #1 (1980)','Gamma strength, durability and legal brilliance','Gamma overload and public scrutiny']
+ ,['luke-cage','Luke Cage','Street-Level','hero','Wrongfully imprisoned Carl Lucas emerges from an experiment with unbreakable skin and becomes Harlem’s steadfast defender.','Archie Goodwin, John Romita Sr. & George Tuska','Luke Cage, Hero for Hire #1 (1972)','Unbreakable skin, superhuman strength and leadership','Internal injury and targeted heavy weaponry']
+ ,['nathan-summers','Cable','X-Men','antihero','Time-displaced soldier Nathan Summers battles a techno-organic virus while fighting to prevent apocalyptic futures.','Chris Claremont, Louise Simonson & Rob Liefeld','The New Mutants #87 (1990)','Telekinesis, telepathy and futuristic arsenal','Techno-organic virus constantly taxes his powers']
+ ,['raven-darkholme','Mystique','X-Men','villain','Master shapeshifter Raven Darkhölme infiltrates governments and mutant factions alike in pursuit of survival on her own terms.','Chris Claremont & Dave Cockrum','Ms. Marvel #16 (1978)','Cellular shapeshifting, espionage and martial arts','Cannot replicate non-physical superpowers']
+ ,['victor-creed','Sabretooth','X-Men','villain','Feral mutant hunter Victor Creed pairs accelerated healing with ruthless predation in a blood-soaked rivalry with Wolverine.','Chris Claremont & John Byrne','Iron Fist #14 (1977)','Healing factor, razor claws and feral senses','Bloodlust and psychological fixation on Logan']
+ ,['quentin-beck','Mysterio','Street-Level','villain','Disillusioned special-effects genius Quentin Beck weaponizes holograms, chemistry, and misdirection to confound Spider-Man.','Stan Lee & Steve Ditko','The Amazing Spider-Man #13 (1964)','Illusion engineering, robotics and hallucinogenic gas','Human durability once the illusion breaks']
+ ,['sergei-kravinoff','Kraven the Hunter','Street-Level','villain','Obsessive big-game hunter Sergei Kravinoff seeks the ultimate prey in Spider-Man, driven by a dark aristocratic code of honor.','Stan Lee & Steve Ditko','The Amazing Spider-Man #15 (1964)','Enhanced tracking, jungle toxins and peak combat','Obsession with pride and the hunt']
+ ,['johann-shmidt','Red Skull','Avengers','villain','Captain America’s ideological nemesis, Johann Shmidt schemes across decades with Hydra terror and stolen cosmic artifacts.','Joe Simon & Jack Kirby','Captain America Comics #7 (1941)','Strategic ruthlessness, Dust of Death and Hydra command','Obsessive hatred and human-scale limits']
+ ,['beta-ray-bill','Beta Ray Bill','Cosmic','hero','Korbinite cyborg guardian Beta Ray Bill proved worthy of Mjolnir and earned his own enchanted hammer, Stormbreaker.','Walter Simonson','The Mighty Thor #337 (1983)','Stormbreaker lightning, cosmic strength and flight','Separated from Stormbreaker; survivor’s burden']
+ ,['betsy-braddock','Psylocke','X-Men','hero','Telepathic warrior and master martial artist whose psychic katana cuts straight through minds and illusions.','Chris Claremont & Herb Trimpe','Captain Britain #8 (1976)','Telepathy, psychic blade and elite ninjutsu','Psychic backlash and human durability']
+ ,['robert-reynolds','Sentry','Avengers','hero','Wielding the power of a million exploding suns, Robert Reynolds battles both cosmic threats and his own dark alter ego, the Void.','Paul Jenkins & Jae Lee','The Sentry #1 (2000)','Solar energy projection, flight and near-invulnerability','Psychological instability and the Void']
 ];
 const existingArchiveIds = new Set(characters.map(c=>c.id));
 for (const [id,name,franchise,alignment,intro,creator,firstAppearance,abilities,weaknesses] of archiveEntries) {
@@ -253,7 +265,13 @@ export const expandedStorylines: Storyline[] = [
  {id:'avengers-x-men',title:'Avengers vs. X-Men',year:'2012',summary:'The return of the Phoenix Force brings Avengers and X-Men into conflict.',characters:['wanda-maximoff','scott-summers','jean-grey'],universe:'Earth-616'},
  {id:'days-future-past',title:'Days of Future Past',year:'1981',summary:'A dystopian future sends a warning into the present in a landmark X-Men story.',characters:['scott-summers','storm'],universe:'Earth-811'},
  {id:'krakoa-era',title:'Krakoa era',year:'2019',summary:'Mutant nationhood and new political possibilities reshape the X-Men line.',characters:['charles-xavier','magneto','scott-summers'],universe:'Earth-616'},
- {id:'secret-wars-2015',title:'Secret Wars (2015)',year:'2015',summary:'Incursions culminate in Battleworld and reconstruction of the Marvel multiverse.',characters:['reed-richards','victor-von-doom','miles-morales'],universe:'Multiverse / Battleworld'}
+ {id:'secret-wars-2015',title:'Secret Wars (2015)',year:'2015',summary:'Incursions culminate in Battleworld and reconstruction of the Marvel multiverse.',characters:['reed-richards','victor-von-doom','miles-morales'],universe:'Multiverse / Battleworld'},
+ {id:'dark-phoenix-saga',title:'The Dark Phoenix Saga',year:'1980',summary:'Jean Grey’s cosmic transformation tests the loyalty of the X-Men and shakes the Shi’ar galaxy.',characters:['jean-grey','scott-summers','logan','storm','charles-xavier'],universe:'Earth-616'},
+ {id:'kravens-last-hunt',title:'Kraven’s Last Hunt',year:'1987',summary:'Kraven the Hunter buries Spider-Man alive and dons the black suit to prove himself superior.',characters:['peter-parker','sergei-kravinoff'],universe:'Earth-616'},
+ {id:'daredevil-born-again',title:'Born Again',year:'1986',summary:'Wilson Fisk learns Matt Murdock’s secret identity and systematically destroys his life from the ground up.',characters:['matt-murdock','wilson-fisk','steve-rogers'],universe:'Earth-616'},
+ {id:'planet-hulk',title:'Planet Hulk',year:'2006',summary:'Exiled into deep space by the Illuminati, the Hulk rises from arena gladiator to conqueror of Sakaar.',characters:['bruce-banner','norrin-radd'],universe:'Earth-616 / Sakaar'},
+ {id:'secret-invasion',title:'Secret Invasion',year:'2008',summary:'Shapeshifting Skrull infiltrators shatter trust across the Avengers, Fantastic Four, and S.H.I.E.L.D.',characters:['tony-stark','steve-rogers','luke-cage','jessica-drew','norman-osborn'],universe:'Earth-616'},
+ {id:'messiah-complex',title:'Messiah Complex',year:'2007',summary:'The birth of the first mutant since M-Day sparks a desperate race between the X-Men, Cable, and Marauders.',characters:['nathan-summers','scott-summers','logan','remy-lebeau','raven-darkholme'],universe:'Earth-616'}
 ];
 universes.push(...expandedUniverses.filter(u=>!universes.some(x=>x.id===u.id)));
 storylines.push(...expandedStorylines.filter(s=>!storylines.some(x=>x.id===s.id)));
@@ -295,7 +313,7 @@ const comicCoverMedia: Record<string,[string,string]> = {
  'apocalypse':['https://iwantmorecomics.com/cdn/shop/files/54509_9076b6d1-2638-4a44-93dc-571fdc454e4d.jpg?v=1777267108&width=987','Apocalypse comic cover'],
  'pietro-maximoff':['https://assets.lastdodo.com/image/ld_large/plain/assets/catalog/assets/2023/6/15/7/e/4/pdf_7e412ebc-0bcd-11ee-9ee4-45d96fa7c028.jpg','Quicksilver comic cover'],
  'piotr-rasputin':['https://u-mercari-images.mercdn.net/photos/m25536473408_1.jpg?_=1693980022&auto=webp&format=pjpg&quality=75&width=3840','Colossus comic cover'],
- 'remy-lebeau':['https://2.bp.blogspot.com/-JIAMGj4f8Xc/VkxXdX3bzHI/AAAAAAAANnU/9L8ftzOcMeQ/s0-Ic42/RCO001.jpg','Gambit comic cover'],
+ 'remy-lebeau':['https://upload.wikimedia.org/wikipedia/en/8/8c/Gambit_incarnations.png','Gambit · Marvel Comics archival cover art'],
  'henry-mccoy':['https://i.ebayimg.com/images/g/uTQAAeSwwv9p6OvM/s-l1200.jpg','Beast comic cover'],
  'ronan-accuser':['https://cdn.marvel.com/u/prod/marvel/i/mg/6/c0/57866a57dd22b/clean.jpg','Ronan comic cover'],
  'annihilus':['https://p1.liveauctioneers.com/7129/430596/239902971_1_x.jpg?quality=70&version=1788460157','Annihilus comic cover'],
@@ -353,7 +371,18 @@ const comicCoverMedia: Record<string,[string,string]> = {
  'magneto':['https://cdn.marvel.com/u/prod/marvel/i/mg/7/00/58764db368bf2/clean.jpg','Avengers #110 comic cover · Magneto featured'],
  'stephen-strange':['https://media.mycomicshop.com/n_iv/600/604651.jpg','Doctor Strange #12 comic cover'],
  'matt-murdock':['https://i.ebayimg.com/images/g/G4AAAOSwL6loPgik/s-l1200.jpg','Daredevil #1 comic cover'],
- 'marc-spector':['https://cdn.marvel.com/content/2x/343mkn_com_mas_mob_03.webp','Moon Knight comic artwork · Marvel']
+ 'marc-spector':['https://cdn.marvel.com/content/2x/343mkn_com_mas_mob_03.webp','Moon Knight comic artwork · Marvel'],
+ 'jennifer-walters':['https://upload.wikimedia.org/wikipedia/en/1/14/She-Hulk_Various_incarnations.jpg','She-Hulk · Marvel Comics archival artwork'],
+ 'luke-cage':['https://upload.wikimedia.org/wikipedia/en/f/f9/Luke_Cage_by_Stuart_Immonen.png','Luke Cage · Stuart Immonen Marvel Comics art'],
+ 'nathan-summers':['https://upload.wikimedia.org/wikipedia/en/b/ba/Cable_%28Nathan_Summers%29.png','Cable · Marvel Comics archival artwork'],
+ 'raven-darkholme':['https://upload.wikimedia.org/wikipedia/en/6/68/Mystique_%28circa_2020%29.jpg','Mystique · Marvel Comics archival artwork'],
+ 'victor-creed':['https://upload.wikimedia.org/wikipedia/en/c/c7/Sabretooth_%28Victor_Creed%29.png','Sabretooth · Marvel Comics archival artwork'],
+ 'quentin-beck':['https://upload.wikimedia.org/wikipedia/en/4/45/Mysterio.png','Mysterio · Marvel Comics archival artwork'],
+ 'sergei-kravinoff':['https://upload.wikimedia.org/wikipedia/en/2/21/Kraven_the_Hunter_%282017_Design%29.webp','Kraven the Hunter · Marvel Comics archival artwork'],
+ 'johann-shmidt':['https://upload.wikimedia.org/wikipedia/en/4/4b/Red_Skull_%28Johann_Shmidt%29.png','Red Skull · Marvel Comics archival artwork'],
+ 'beta-ray-bill':['https://upload.wikimedia.org/wikipedia/en/b/bf/Beta_Ray_Bill.jpg','Beta Ray Bill · Walter Simonson Marvel Comics art'],
+ 'betsy-braddock':['https://upload.wikimedia.org/wikipedia/en/7/73/Excalibur_%28Vol._4%29%2C_No._19_%28Textless_Variant%29.jpg','Psylocke · Excalibur #19 textless cover'],
+ 'robert-reynolds':['https://upload.wikimedia.org/wikipedia/en/5/57/Sentry_%28Robert_Reynolds%29.png','Sentry · Marvel Comics archival artwork']
 };
 for(const [id,[url,credit]] of Object.entries(comicCoverMedia)){const character=characters.find(c=>c.id===id);if(character){character.imageUrl=url;character.imageCredit=credit;}}
 // Merge universal canonical suit catalog so every character has 3+ iconic suits
@@ -376,3 +405,4 @@ for (const c of characters) {
     if (!s.suitPower) s.suitPower = idx === 0 ? 'Signature Reflex' : s.id.includes('symbiote') ? 'Symbiote Surge' : 'Tactical Overdrive';
   });
 }
+enrichCharacters(characters);

@@ -254,7 +254,18 @@ export function CharacterExhibition({
             </div>
 
             <div>
-              <p className="t-serif text-3xl leading-[1.25] text-ink md:text-4xl">{c.biography}</p>
+              {c.biography.split('\n\n').map((para, pIdx) => (
+                <p
+                  key={pIdx}
+                  className={
+                    pIdx === 0
+                      ? 't-serif text-3xl leading-[1.25] text-ink md:text-4xl'
+                      : 't-body mt-6 text-base leading-7 text-ink/80 md:text-lg md:leading-8'
+                  }
+                >
+                  {para}
+                </p>
+              ))}
 
               <div className="mt-12 grid gap-px bg-ink/15 sm:grid-cols-2">
                 <div className="bg-paper p-5">

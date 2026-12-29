@@ -25,7 +25,6 @@ function StudioEnvironment() {
 
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
-    pmrem.compileEquirectangularShader();
 
     const envScene = new THREE.Scene();
     envScene.background = new THREE.Color('#060608');
@@ -68,7 +67,7 @@ function StudioEnvironment() {
 
     // Back halo panel for clean refractive depth
     const backPanel = new THREE.Mesh(
-      new THREE.CircleGeometry(4.5, 48),
+      new THREE.CircleGeometry(4.5, 24),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(0.65, 0.62, 0.58), side: THREE.DoubleSide }),
     );
     backPanel.position.set(0, 0.5, -10);
@@ -155,11 +154,11 @@ function LiquidChromeSculpture({ stage }: { stage: React.MutableRefObject<NexusS
     const vel = Math.min(Math.abs(s.scrollVelocity), 2.0);
     const t = state.clock.elapsedTime;
 
-    // Smoothly shift studio accent lights & glass attenuation to the selected Earth frequency
+    // Smoothly shift studio accent lights & crystal glow to the selected Earth frequency
     targetAccent.set(s.accent);
     if (accentLightRef.current) accentLightRef.current.color.lerp(targetAccent, 0.08);
     if (rimLightRef.current) rimLightRef.current.color.lerp(targetAccent, 0.08);
-    if (glassMatRef.current) glassMatRef.current.attenuationColor.lerp(targetAccent, 0.08);
+    if (glassMatRef.current) glassMatRef.current.emissive.lerp(targetAccent, 0.08);
     if (accentRingMatRef.current) {
       accentRingMatRef.current.emissive.lerp(targetAccent, 0.08);
     }
@@ -176,8 +175,11 @@ function LiquidChromeSculpture({ stage }: { stage: React.MutableRefObject<NexusS
 
     const persp = camera as THREE.PerspectiveCamera;
     const targetFov = 38 + vel * 6.5 + surge * 9 + Math.sin(scroll * Math.PI) * 5;
-    persp.fov = THREE.MathUtils.lerp(persp.fov, targetFov, 0.07);
-    persp.updateProjectionMatrix();
+    const nextFov = THREE.MathUtils.lerp(persp.fov, targetFov, 0.07);
+    if (Math.abs(nextFov - persp.fov) > 0.01) {
+      persp.fov = nextFov;
+      persp.updateProjectionMatrix();
+    }
 
     camera.lookAt(s.x * 0.18, s.y * 0.12, camera.position.z - 6.5);
 
@@ -261,9 +263,9 @@ function LiquidChromeSculpture({ stage }: { stage: React.MutableRefObject<NexusS
 
       {/* Main Photorealistic Chrome & Optical Glass Sculpture */}
       <group ref={sculptureRef}>
-        {/* High-poly silky liquid-obsidian chrome TorusKnot sculpture */}
+        {/* Silky liquid-obsidian chrome TorusKnot sculpture */}
         <mesh ref={ribbonRef}>
-          <torusKnotGeometry args={[1.18, 0.27, 220, 48, 2, 3]} />
+          <torusKnotGeometry args={[1.18, 0.27, 128, 28, 2, 3]} />
           <meshPhysicalMaterial
             color="#101116"
             metalness={0.96}
@@ -276,32 +278,35 @@ function LiquidChromeSculpture({ stage }: { stage: React.MutableRefObject<NexusS
           />
         </mesh>
 
-        {/* Inner refractive optical crystal sphere */}
+        {/* Inner luminous optical crystal sphere (single-pass physical glass — no costly transmission FBO) */}
         <mesh ref={glassRef}>
-          <icosahedronGeometry args={[0.62, 6]} />
+          <icosahedronGeometry args={[0.62, 3]} />
           <meshPhysicalMaterial
             ref={glassMatRef}
             color="#FFFFFF"
-            metalness={0.05}
-            roughness={0.04}
-            transmission={0.92}
-            transparent
+            emissive="#FF2A1F"
+            emissiveIntensity={0.42}
+            metalness={0.12}
+            roughness={0.05}
+            clearcoat={1.0}
+            clearcoatRoughness={0.02}
             ior={1.52}
-            thickness={1.4}
-            attenuationColor="#FF2A1F"
-            attenuationDistance={1.6}
-            envMapIntensity={2.2}
+            reflectivity={1}
+            transparent
+            opacity={0.42}
+            depthWrite={false}
+            envMapIntensity={2.8}
           />
         </mesh>
 
         {/* Precision machined titanium orbital rings */}
         <mesh ref={ring1Ref}>
-          <torusGeometry args={[2.05, 0.012, 16, 128]} />
+          <torusGeometry args={[2.05, 0.012, 12, 72]} />
           <meshStandardMaterial color="#D8D3C8" metalness={0.96} roughness={0.14} envMapIntensity={2.2} />
         </mesh>
 
         <mesh ref={ring2Ref}>
-          <torusGeometry args={[2.38, 0.009, 16, 128]} />
+          <torusGeometry args={[2.38, 0.009, 12, 72]} />
           <meshStandardMaterial
             ref={accentRingMatRef}
             color="#1E1E22"
@@ -313,7 +318,7 @@ function LiquidChromeSculpture({ stage }: { stage: React.MutableRefObject<NexusS
         </mesh>
 
         <mesh ref={ring3Ref}>
-          <torusGeometry args={[1.76, 0.006, 12, 128]} />
+          <torusGeometry args={[1.76, 0.006, 10, 72]} />
           <meshStandardMaterial color="#8E8B84" metalness={0.95} roughness={0.18} envMapIntensity={2.0} />
         </mesh>
       </group>
@@ -322,7 +327,7 @@ function LiquidChromeSculpture({ stage }: { stage: React.MutableRefObject<NexusS
       <group ref={corridorRef}>
         {corridorSpecs.map((ring, i) => (
           <mesh key={i} position={[0, 0, ring.z]}>
-            <torusGeometry args={[ring.radius, 0.014, 14, 120]} />
+            <torusGeometry args={[ring.radius, 0.014, 8, 64]} />
             <meshStandardMaterial
               color={i % 2 === 0 ? '#2A2A30' : '#A9A49A'}
               metalness={0.95}
@@ -346,14 +351,16 @@ function LiquidChromeSculpture({ stage }: { stage: React.MutableRefObject<NexusS
 export function NexusScene({
   stage,
   active,
+  onReady,
 }: {
   stage: React.MutableRefObject<NexusStageState>;
   active: boolean;
+  onReady?: () => void;
 }) {
   return (
     <Canvas
       frameloop={active ? 'always' : 'demand'}
-      dpr={[1, 1.5]}
+      dpr={[1, 1.25]}
       camera={{ position: [-0.95, 0, 5.4], fov: 38, near: 0.1, far: 55 }}
       gl={{
         antialias: true,
@@ -361,6 +368,9 @@ export function NexusScene({
         powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.25,
+      }}
+      onCreated={() => {
+        if (onReady) window.requestAnimationFrame(() => onReady());
       }}
       className="h-full w-full"
     >

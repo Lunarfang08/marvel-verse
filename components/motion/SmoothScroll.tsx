@@ -45,16 +45,23 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const didMount = useRef(false);
+
   // New route: reset scroll, honour hash targets, then re-measure triggers once layout settles.
   useEffect(() => {
     const hash = window.location.hash;
     if (hash) {
+      didMount.current = true;
       const t = window.setTimeout(() => { const el = document.querySelector(hash); if (el) scrollToTarget(el as HTMLElement, { offset: -80, immediate: true }); ScrollTrigger.refresh(); }, 120);
       return () => window.clearTimeout(t);
     }
+    if (!didMount.current) {
+      didMount.current = true;
+      return;
+    }
     if (lenisRef.current) lenisRef.current.scrollTo(0, { immediate: true, force: true });
     else window.scrollTo(0, 0);
-    const id = window.setTimeout(() => ScrollTrigger.refresh(), 200);
+    const id = window.setTimeout(() => ScrollTrigger.refresh(), 180);
     return () => window.clearTimeout(id);
   }, [pathname]);
 
